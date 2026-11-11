@@ -1631,15 +1631,14 @@ async function cargarPedidosAdmin() {
 
     tbody.innerHTML = "";
     const fechasOrdenadas = Object.keys(mapDias).sort();
-
     fechasOrdenadas.forEach(fechaIso => {
       const grupoDia = mapDias[fechaIso];
-      tbody.innerHTML += `<tr class="ruta-dia-row"><td colspan="4" class="ruta-dia-cell"><i class="ri-calendar-event-fill ruta-icono-dia"></i> DÍA: ${grupoDia.fechaTexto}</td></tr>`;
+      tbody.innerHTML += `<tr class="ruta-dia-row"><td colspan="2" class="ruta-dia-cell"><i class="ri-calendar-event-fill ruta-icono-dia"></i> DÍA: ${grupoDia.fechaTexto}</td></tr>`;
       const zonasOrdenadas = Object.keys(grupoDia.zonas).sort();
       zonasOrdenadas.forEach(zona => {
         const listaPedidosZona = grupoDia.zonas[zona];
         listaPedidosZona.sort((a, b) => a.horaInicio.localeCompare(b.horaInicio));
-        tbody.innerHTML += `<tr class="ruta-zona-row"><td colspan="4" class="ruta-zona-cell"><i class="ri-map-pin-2-fill ruta-icono-zona"></i> ZONA: ${zona.toUpperCase()} (${listaPedidosZona.length})</td></tr>`;
+        tbody.innerHTML += `<tr class="ruta-zona-row"><td colspan="2" class="ruta-zona-cell"><i class="ri-map-pin-2-fill ruta-icono-zona"></i> ZONA: ${zona.toUpperCase()} (${listaPedidosZona.length})</td></tr>`;
 
         listaPedidosZona.forEach(p => {
           const turnoVal = p.turnoElegido || p.turno || p.fechaHora || 'Sin turno';
@@ -1651,34 +1650,34 @@ async function cargarPedidosAdmin() {
           const precioRuta = Number(p._precioBaldeActual || 0);
           const saldoPrevio = Number(p._saldoPendienteActual || 0);
           const textoPrecio = precioRuta > 0 ? `${formatearMoneda(precioRuta)}/balde` : 'Precio sin configurar';
-          const textoSaldo = saldoPrevio > 0 ? `<span class="ruta-saldo-pendiente">⚠️ Saldo: ${formatearMoneda(saldoPrevio)}</span>` : `<span class="ruta-saldo-ok"><i class="ri-checkbox-circle-line"></i> Al día</span>`;
+          const textoSaldo = saldoPrevio > 0 ? `<span class="ruta-saldo-pendiente">⚠️ Deuda: ${formatearMoneda(saldoPrevio)}</span>` : `<span class="ruta-saldo-ok"><i class="ri-checkbox-circle-line"></i> Al día</span>`;
 
           tbody.innerHTML += `
             <tr id="pedido-${p.id}" class="ruta-pedido-row">
-              <td class="ruta-pedido-cliente">
-                <strong class="ruta-pedido-nombre">${nombreVal}</strong>
-                <div class="ruta-pedido-subtexto"><i class="ri-archive-line"></i> ${textoPrecio} · ${textoSaldo}</div>
-              </td>
-              <td class="ruta-pedido-direccion">
-                <div class="ruta-col-direccion">
-                  <span class="ruta-direccion-texto">${direccionVal}</span>
-                  ${notaEntrega ? `<span class="ruta-nota-balde"><i class="ri-map-pin-user-line"></i> ${notaEntrega}</span>` : '<small class="texto-suave">Sin indicaciones</small>'}
+              <!-- COLUMNA 1: CLIENTE + DOMICILIO + NOTA ENTREGA -->
+              <td class="ruta-celda-info">
+                <div class="ruta-bloque-cliente">
+                  <strong class="ruta-pedido-nombre">${nombreVal}</strong>
+                  <span class="ruta-direccion-texto"><i class="ri-map-pin-line"></i> ${direccionVal}</span>
+                  ${notaEntrega ? `<span class="ruta-nota-balde"><i class="ri-map-pin-user-line"></i> ${notaEntrega}</span>` : ''}
+                  <div class="ruta-pedido-subtexto"><i class="ri-archive-line"></i> ${textoPrecio} · ${textoSaldo}</div>
                 </div>
               </td>
-              <td class="ruta-pedido-turno">
-                <div class="ruta-col-turno">
+
+              <!-- COLUMNA 2: TURNO + BALDES + BOTÓN RETIRADO -->
+              <td class="ruta-celda-operativa">
+                <div class="ruta-bloque-operativo">
                   <span class="ruta-horario-texto"><i class="ri-time-line"></i> ${horarioLimpio}</span>
                   <small class="ruta-baldes-tag"><i class="ri-archive-line"></i> ${cantBaldes} balde${cantBaldes === 1 ? '' : 's'}</small>
+                  <button class="btn-completar-mini btn-completar-ruta" onclick="marcarPedidoCompletado('${p.id}')" title="Marcar como retirado">✓ Retirado</button>
                 </div>
-              </td>
-              <td class="ruta-pedido-accion">
-                <button class="btn-completar-mini btn-completar-ruta" onclick="marcarPedidoCompletado('${p.id}')" title="Marcar como retirado">✓ Retirado</button>
               </td>
             </tr>
           `;
         });
       });
     });
+
   } catch (error) {
     console.error("Error al cargar pedidos:", error);
     tbody.innerHTML = `<tr><td colspan="4" class="admin-estado-error-tabla">Error al cargar los pedidos.</td></tr>`;

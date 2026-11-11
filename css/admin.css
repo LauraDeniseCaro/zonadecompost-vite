@@ -695,39 +695,91 @@
 .btn-actualizar-tabla { background-color: #c084fc; color: #3b0764; }
 
 /* ==========================================================
-   HOJA DE RUTA: AJUSTE DE ANCHO Y MULTILÍNEA (SIN IMPORTANT)
+   HOJA DE RUTA — TABLA COMPACTA DE 2 COLUMNAS
    ========================================================== */
+.pagina-admin #acc-hoja .tabla-admin th,
+.pagina-admin #acc-hoja .tabla-admin td {
+  padding: 10px 8px;
+  vertical-align: top;
+}
 
-/* Especificidad natural sobre el encabezado y celda de Turno */
-.pagina-admin #acc-hoja .tabla-admin th:nth-child(3),
-.pagina-admin #acc-hoja .tabla-admin td.ruta-pedido-turno {
-  min-width: 125px;
+/* Columna Izquierda: Información de entrega (62%) */
+.pagina-admin #acc-hoja .tabla-admin td.ruta-celda-info {
+  width: 62%;
   white-space: normal;
 }
 
-/* Permitir que el texto del horario quiebre en dos líneas */
-.pagina-admin #acc-hoja .tabla-admin td.ruta-pedido-turno .ruta-horario-texto {
-  display: block;
-  white-space: normal;
+.ruta-bloque-cliente {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ruta-bloque-cliente .ruta-pedido-nombre {
+  font-size: 14px;
+  color: #0f172a;
+}
+
+.ruta-bloque-cliente .ruta-direccion-texto {
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  line-height: 1.3;
   word-break: break-word;
+}
+
+.ruta-nota-balde {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #0369a1;
+  background-color: #f0f9ff;
+  border: 1px solid #bae6fd;
+  border-radius: 4px;
+  padding: 2px 6px;
+  width: fit-content;
+  line-height: 1.25;
+}
+
+.ruta-bloque-cliente .ruta-pedido-subtexto {
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 2px;
+  white-space: normal;
+}
+
+/* Columna Derecha: Horario y Retiro (38%) */
+.pagina-admin #acc-hoja .tabla-admin td.ruta-celda-operativa {
+  width: 38%;
+  white-space: normal;
+}
+
+.ruta-bloque-operativo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  text-align: right;
+}
+
+.ruta-bloque-operativo .ruta-horario-texto {
   font-size: 11px;
   font-weight: 700;
   color: #0369a1;
   line-height: 1.25;
+  display: block;
+  white-space: normal;
 }
 
-/* Espaciado del contenedor del turno */
-.ruta-col-turno {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-/* Etiqueta de cantidad de baldes */
-.ruta-baldes-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  color: #64748b;
+.ruta-bloque-operativo .ruta-baldes-tag {
   font-size: 11px;
+  color: #64748b;
+}
+
+.ruta-bloque-operativo .btn-completar-ruta {
+  margin-top: 4px;
+  padding: 6px 12px;
+  font-size: 12px;
 }
