@@ -1300,7 +1300,7 @@ async function cargarHistorialCargasCliente(clienteId) {
 
     const ultimasCargas = cargas.slice(0, 5);
     let html = '<div style="display: flex; flex-direction: column; gap: 8px;">';
-    
+
     ultimasCargas.forEach((rec) => {
       const idDoc = rec.idDoc;
       const fecha = rec.fechaRetiro?.toDate ? rec.fechaRetiro.toDate().toLocaleDateString('es-AR') : 'S/F';
@@ -1435,7 +1435,7 @@ async function cargarResumenMensualEze() {
   try {
     const [anioStr, mesStr] = mesSeleccionado.split('-');
     const anioNum = parseInt(anioStr, 10);
-    const mesNum = parseInt(mesStr, 10) - 1; 
+    const mesNum = parseInt(mesStr, 10) - 1;
     const fechaInicio = Timestamp.fromDate(new Date(anioNum, mesNum, 1));
     const fechaFin = Timestamp.fromDate(new Date(anioNum, mesNum + 1, 1));
 
@@ -1640,25 +1640,37 @@ async function cargarPedidosAdmin() {
         const listaPedidosZona = grupoDia.zonas[zona];
         listaPedidosZona.sort((a, b) => a.horaInicio.localeCompare(b.horaInicio));
         tbody.innerHTML += `<tr class="ruta-zona-row"><td colspan="4" class="ruta-zona-cell"><i class="ri-map-pin-2-fill ruta-icono-zona"></i> ZONA: ${zona.toUpperCase()} (${listaPedidosZona.length})</td></tr>`;
-        
+
         listaPedidosZona.forEach(p => {
           const turnoVal = p.turnoElegido || p.turno || p.fechaHora || 'Sin turno';
           const horarioLimpio = limpiarHorarioTurno(turnoVal);
           const nombreVal = p.nombre || p.clienteNombre || 'Sin nombre';
           const direccionVal = p.direccion || p.clienteDireccion || 'Sin dirección';
+          const notaEntrega = p.nota || p.observaciones || '';
+          const cantBaldes = Number(p.cantBaldes || 1);
           const precioRuta = Number(p._precioBaldeActual || 0);
           const saldoPrevio = Number(p._saldoPendienteActual || 0);
           const textoPrecio = precioRuta > 0 ? `${formatearMoneda(precioRuta)}/balde` : 'Precio sin configurar';
-          const textoSaldo = saldoPrevio > 0 ? `<span class="ruta-saldo-pendiente">⚠️ Saldo anterior: ${formatearMoneda(saldoPrevio)}</span>` : `<span class="ruta-saldo-ok"><i class="ri-checkbox-circle-line"></i> Cuenta al día</span>`;
-          
+          const textoSaldo = saldoPrevio > 0 ? `<span class="ruta-saldo-pendiente">⚠️ Saldo: ${formatearMoneda(saldoPrevio)}</span>` : `<span class="ruta-saldo-ok"><i class="ri-checkbox-circle-line"></i> Al día</span>`;
+
           tbody.innerHTML += `
             <tr id="pedido-${p.id}" class="ruta-pedido-row">
               <td class="ruta-pedido-cliente">
                 <strong class="ruta-pedido-nombre">${nombreVal}</strong>
                 <div class="ruta-pedido-subtexto"><i class="ri-archive-line"></i> ${textoPrecio} · ${textoSaldo}</div>
               </td>
-              <td class="ruta-pedido-direccion">${direccionVal}</td>
-              <td class="ruta-pedido-turno">${horarioLimpio}</td>
+              <td class="ruta-pedido-direccion">
+                <div class="ruta-col-direccion">
+                  <span class="ruta-direccion-texto">${direccionVal}</span>
+                  ${notaEntrega ? `<span class="ruta-nota-balde"><i class="ri-map-pin-user-line"></i> ${notaEntrega}</span>` : '<small class="texto-suave">Sin indicaciones</small>'}
+                </div>
+              </td>
+              <td class="ruta-pedido-turno">
+                <div class="ruta-col-turno">
+                  <span class="ruta-horario-texto"><i class="ri-time-line"></i> ${horarioLimpio}</span>
+                  <small class="ruta-baldes-tag"><i class="ri-archive-line"></i> ${cantBaldes} balde${cantBaldes === 1 ? '' : 's'}</small>
+                </div>
+              </td>
               <td class="ruta-pedido-accion">
                 <button class="btn-completar-mini btn-completar-ruta" onclick="marcarPedidoCompletado('${p.id}')" title="Marcar como retirado">✓ Retirado</button>
               </td>
@@ -1684,16 +1696,16 @@ window.marcarPedidoCompletado = async function (pedidoId) {
       pedidoSnap = await getDoc(pedidoRef);
     }
     if (!pedidoSnap.exists()) { Swal.fire('Atención', 'No se encontró el pedido.', 'warning'); return; }
-    
+
     const pedido = pedidoSnap.data();
     if ((pedido.estado || '').toLowerCase() === 'completado') { Swal.fire('Atención', 'Este retiro ya fue registrado.', 'info'); cargarPedidosAdmin(); return; }
-    
+
     const clienteId = pedido.clienteId || pedido.clienteCelu;
     if (!clienteId) { Swal.fire('Error', 'El pedido no tiene un cliente asociado.', 'error'); return; }
-    
+
     const clienteSnap = await getDoc(doc(db, 'usuarios', clienteId));
     if (!clienteSnap.exists()) { Swal.fire('Error', 'No se encontró el perfil del cliente.', 'error'); return; }
-    
+
     const cliente = clienteSnap.data();
     const zonaNombre = cliente.zona || pedido.zona || pedido.clienteZona || 'General';
     const zona = await obtenerZonaPorNombre(zonaNombre);
