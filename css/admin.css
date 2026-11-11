@@ -693,3 +693,41 @@
 .btn-historial-csv { background-color: #6366f1; color: #fff; }
 .btn-story-global { background-color: #7c3aed; color: #fff; }
 .btn-actualizar-tabla { background-color: #c084fc; color: #3b0764; }
+
+/* ==========================================================
+   HOJA DE RUTA: AJUSTE DE ANCHO Y MULTILÍNEA (SIN IMPORTANT)
+   ========================================================== */
+
+/* Especificidad natural sobre el encabezado y celda de Turno */
+.pagina-admin #acc-hoja .tabla-admin th:nth-child(3),
+.pagina-admin #acc-hoja .tabla-admin td.ruta-pedido-turno {
+  min-width: 125px;
+  white-space: normal;
+}
+
+/* Permitir que el texto del horario quiebre en dos líneas */
+.pagina-admin #acc-hoja .tabla-admin td.ruta-pedido-turno .ruta-horario-texto {
+  display: block;
+  white-space: normal;
+  word-break: break-word;
+  font-size: 11px;
+  font-weight: 700;
+  color: #0369a1;
+  line-height: 1.25;
+}
+
+/* Espaciado del contenedor del turno */
+.ruta-col-turno {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Etiqueta de cantidad de baldes */
+.ruta-baldes-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #64748b;
+  font-size: 11px;
+}
