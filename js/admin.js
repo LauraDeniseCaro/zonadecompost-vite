@@ -64,14 +64,75 @@ function capitalizarTexto(texto) {
     .join(' ');
 }
 
-// Helper para formatear fechas de YYYY-MM-DD a DD/MM/YYYY
-function formatearFechaVista(fechaIso) {
-  if (!fechaIso) return "Sin registrar";
-  const partes = fechaIso.split('-');
-  if (partes.length === 3) {
-    return `${partes[2]}/${partes[1]}/${partes[0]}`;
+// Parsea fechas en YYYY-MM-DD, M/D/YYYY (EE.UU.) o D/M/YYYY (AR) a un objeto Date válido
+function parsearFechaFlexible(fechaValor) {
+  if (!fechaValor || fechaValor === "Sin registrar") return null;
+
+  if (typeof fechaValor === "object" && typeof fechaValor.toDate === "function") {
+    const d = fechaValor.toDate();
+    return isNaN(d.getTime()) ? null : d;
   }
-  return fechaIso;
+
+  const texto = String(fechaValor).trim();
+  if (!texto) return null;
+
+  const isoMatch = texto.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (isoMatch) {
+    const anio = Number(isoMatch[1]);
+    const mes = Number(isoMatch[2]) - 1;
+    const dia = Number(isoMatch[3]);
+    const d = new Date(anio, mes, dia);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  const barraMatch = texto.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (barraMatch) {
+    const p1 = Number(barraMatch[1]);
+    const p2 = Number(barraMatch[2]);
+    const anio = Number(barraMatch[3]);
+
+    let dia, mes;
+    if (p1 > 12 && p2 <= 12) {
+      // D/M/YYYY
+      dia = p1;
+      mes = p2 - 1;
+    } else if (p2 > 12 && p1 <= 12) {
+      // M/D/YYYY (EE.UU., ej: 8/27/2025)
+      mes = p1 - 1;
+      dia = p2;
+    } else {
+      // Si ambos son <= 12, asumimos formato EE.UU. M/D/YYYY (como en datos importados)
+      mes = p1 - 1;
+      dia = p2;
+    }
+
+    const d = new Date(anio, mes, dia);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  return null;
+}
+
+// Helper para formatear fechas siempre a DD/MM/YYYY (formato argentino)
+function formatearFechaVista(fechaValor) {
+  if (!fechaValor || fechaValor === "Sin registrar") return "Sin registrar";
+  const fechaObj = parsearFechaFlexible(fechaValor);
+  if (!fechaObj) return String(fechaValor).trim();
+
+  const dia = String(fechaObj.getDate()).padStart(2, '0');
+  const mes = String(fechaObj.getMonth() + 1).padStart(2, '0');
+  const anio = fechaObj.getFullYear();
+  return `${dia}/${mes}/${anio}`;
+}
+
+// Helper para convertir una fecha a YYYY-MM-DD (ideal para <input type="date">)
+function fechaAInputDate(fechaValor) {
+  const fechaObj = parsearFechaFlexible(fechaValor);
+  if (!fechaObj) return '';
+  const anio = fechaObj.getFullYear();
+  const mes = String(fechaObj.getMonth() + 1).padStart(2, '0');
+  const dia = String(fechaObj.getDate()).padStart(2, '0');
+  return `${anio}-${mes}-${dia}`;
 }
 
 // Helper para ordenar fechas en comparaciones
@@ -810,7 +871,6 @@ function seleccionarCliente(cliente) {
       ? ` / 2do: ${cliente.celularesAsociados[1]}`
       : '';
 
-    // 1. Calculamos el texto del promedio para mostrar
     const promedio = cliente.promedioDiasLlenado
       ? `${Math.round(cliente.promedioDiasLlenado)} días`
       : 'Sin datos suficientes';
@@ -851,20 +911,18 @@ function seleccionarCliente(cliente) {
   if (selectZona) selectZona.value = cliente.zona || 'General';
   if (inputDireccion) inputDireccion.value = cliente.direccion || '';
   if (inputBaldes) inputBaldes.value = cliente.baldesCompostados || 0;
-  if (inputEditFecha) inputEditFecha.value = cliente.fechaInicioServicio || '';
+  if (inputEditFecha) inputEditFecha.value = fechaAInputDate(cliente.fechaInicioServicio);
 
   const secundario = (cliente.celularesAsociados && cliente.celularesAsociados.length > 1)
     ? cliente.celularesAsociados[1]
     : '';
   if (inputCeluSecundario) inputCeluSecundario.value = secundario;
 
-  // Reseteo de inputs operativos
   const inputKilosASumar = document.getElementById('kilosASumarInput');
   const inputBaldesASumar = document.getElementById('baldesASumarInput');
   if (inputKilosASumar) inputKilosASumar.value = '0';
   if (inputBaldesASumar) inputBaldesASumar.value = '1';
 
-  // 3. Autocompletar la fecha de retiro con la fecha de hoy por defecto
   const inputFechaRetiro = document.getElementById('fechaRetiroManualInput');
   if (inputFechaRetiro) {
     inputFechaRetiro.value = new Date().toISOString().split('T')[0];
@@ -879,7 +937,6 @@ function seleccionarCliente(cliente) {
   if (resultados) resultados.style.display = 'none';
 
   cargarResumenEconomicoClienteAdmin(cliente);
-  // Carga automática del historial en la vista
   cargarHistorialCargasCliente(cliente.id);
 }
 
@@ -889,7 +946,6 @@ async function cargarResumenEconomicoClienteAdmin(cliente) {
   if (contenedor) contenedor.innerHTML = '<p class="texto-suave">Cargando cuenta del cliente...</p>';
 
   try {
-    // Lectura normalizada de zonas
     const mapaPrecios = await obtenerMapaPreciosZonas();
     const precioActual = Number(mapaPrecios.get(claveZona(cliente.zona)) || 0);
 
@@ -1148,7 +1204,6 @@ async function ejecutarRegistroRetiroManual() {
     return;
   }
 
-  // Traer datos del cliente actual para validar
   const snapCliente = await getDoc(doc(db, "usuarios", clienteId));
   if (!snapCliente.exists()) {
     Swal.fire('Error', 'El cliente no existe en la base de datos.', 'error');
@@ -1156,9 +1211,10 @@ async function ejecutarRegistroRetiroManual() {
   }
   const dataCliente = snapCliente.data();
   const nombreCliente = dataCliente.nombre || 'Vecino/a';
-  const textoPago = estadoPago === 'pagado' ? '<i class="ri-checkbox-circle-line" style="color: #16a34a;"></i> Pagado' : '<i class="ri-time-line" style="color: #eab308;"></i> Pendiente';
+  const textoPago = estadoPago === 'pagado'
+    ? '<i class="ri-checkbox-circle-line" style="color: #16a34a;"></i> Pagado'
+    : '<i class="ri-time-line" style="color: #eab308;"></i> Pendiente';
 
-  // Modal de confirmación para evitar equivocaciones
   const { isConfirmed } = await Swal.fire({
     title: '¿Confirmar recolección?',
     html: `
@@ -1166,7 +1222,7 @@ async function ejecutarRegistroRetiroManual() {
         <p><strong><i class="ri-user-line"></i> Cliente:</strong> ${nombreCliente}</p>
         <p><strong><i class="ri-scales-3-line"></i> Kilos:</strong> ${kilosNuevos} kg</p>
         <p><strong><i class="ri-archive-line"></i> Baldes:</strong> ${baldesNuevos}</p>
-        <p><strong><i class="ri-calendar-line"></i> Fecha:</strong> ${fechaInput || 'Hoy'}</p>
+        <p><strong><i class="ri-calendar-line"></i> Fecha:</strong> ${fechaInput ? formatearFechaVista(fechaInput) : 'Hoy'}</p>
         <p><strong><i class="ri-bank-card-line"></i> Pago:</strong> ${textoPago}</p>
       </div>
     `,
@@ -1189,7 +1245,6 @@ async function ejecutarRegistroRetiroManual() {
     const anio = fechaNuevaObj.getFullYear().toString();
     const mes = `${anio}-${String(fechaNuevaObj.getMonth() + 1).padStart(2, '0')}`;
 
-    // Cálculo del promedio de días (solo si se retira balde)
     let nuevoPromedio = dataCliente.promedioDiasLlenado || 0;
     if (baldesNuevos > 0 && fechaInput) {
       if (dataCliente.fechaUltimoRetiro && typeof dataCliente.fechaUltimoRetiro.toDate === 'function') {
@@ -1202,9 +1257,7 @@ async function ejecutarRegistroRetiroManual() {
 
     const userRef = doc(db, "usuarios", clienteId);
 
-    // Guardado en Base de Datos (Recolecciones + Update Perfil)
     await runTransaction(db, async (transaction) => {
-      // Creamos el registro en recolecciones (incluso si solo carga kilos, para el control mensual)
       const recoleccionRef = doc(collection(db, 'recolecciones'));
       transaction.set(recoleccionRef, {
         clienteId: clienteId,
@@ -1223,7 +1276,6 @@ async function ejecutarRegistroRetiroManual() {
         creadoEn: serverTimestamp()
       });
 
-      // Actualizamos el perfil
       const payloadUsuario = {};
       if (kilosNuevos > 0) payloadUsuario.totalKilos = increment(kilosNuevos);
       if (baldesNuevos > 0) {
@@ -1239,7 +1291,6 @@ async function ejecutarRegistroRetiroManual() {
       }
     });
 
-    // Historial impacto anual para las Stories
     await addDoc(collection(db, "historial_impacto"), {
       clienteId: clienteId,
       kilos: kilosNuevos,
@@ -1255,11 +1306,9 @@ async function ejecutarRegistroRetiroManual() {
       confirmButtonColor: '#16a34a'
     });
 
-    // Resetear formulario para no dejar datos pegados
     document.getElementById('kilosASumarInput').value = '0';
     document.getElementById('baldesASumarInput').value = '1';
 
-    // Refrescar vistas y tablas
     cargarHistorialCargasCliente(clienteId);
     cargarResumenMensualEze();
     await refrescarClienteActual();
@@ -1273,7 +1322,6 @@ async function ejecutarRegistroRetiroManual() {
   }
 }
 
-// 📌 HISTORIAL RECIENTE POR CLIENTE (Con ordenamiento en memoria sin requerir índice en Firebase)
 async function cargarHistorialCargasCliente(clienteId) {
   const contenedor = document.getElementById('contenedorHistorialCargasCliente');
   if (!contenedor || !clienteId) return;
@@ -1295,7 +1343,6 @@ async function cargarHistorialCargasCliente(clienteId) {
       cargas.push({ idDoc: d.id, ...d.data() });
     });
 
-    // Las ordenamos nosotros con JavaScript
     cargas.sort((a, b) => (b.fechaRetiro?.seconds || 0) - (a.fechaRetiro?.seconds || 0));
 
     const ultimasCargas = cargas.slice(0, 5);
@@ -1333,7 +1380,6 @@ async function cargarHistorialCargasCliente(clienteId) {
   }
 }
 
-// ✏️ EDITAR CARGA EXISTENTE
 window.editarCargaManual = async function (idRecoleccion, clienteId, baldesActuales, kilosActuales) {
   const { value: formValues } = await Swal.fire({
     title: 'Editar Recolección',
@@ -1385,7 +1431,6 @@ window.editarCargaManual = async function (idRecoleccion, clienteId, baldesActua
   }
 };
 
-// 🗑️ ELIMINAR CARGA 
 window.eliminarCargaManual = async function (idRecoleccion, clienteId, baldes, kilos) {
   const { isConfirmed } = await Swal.fire({
     title: '¿Eliminar este registro?',
@@ -1419,7 +1464,6 @@ window.eliminarCargaManual = async function (idRecoleccion, clienteId, baldes, k
   }
 };
 
-// 📌 RESUMEN Y CONTROL MENSUAL
 async function cargarResumenMensualEze() {
   const inputMes = document.getElementById('inputFiltroMesControl');
   const tbody = document.getElementById('tablaControlMensualBody');
@@ -1654,7 +1698,6 @@ async function cargarPedidosAdmin() {
 
           tbody.innerHTML += `
             <tr id="pedido-${p.id}" class="ruta-pedido-row">
-              <!-- COLUMNA 1: CLIENTE + DOMICILIO + NOTA ENTREGA -->
               <td class="ruta-celda-info">
                 <div class="ruta-bloque-cliente">
                   <strong class="ruta-pedido-nombre">${nombreVal}</strong>
@@ -1664,7 +1707,6 @@ async function cargarPedidosAdmin() {
                 </div>
               </td>
 
-              <!-- COLUMNA 2: TURNO + BALDES + BOTÓN RETIRADO -->
               <td class="ruta-celda-operativa">
                 <div class="ruta-bloque-operativo">
                   <span class="ruta-horario-texto"><i class="ri-time-line"></i> ${horarioLimpio}</span>
@@ -2178,17 +2220,9 @@ async function descargarStoryClienteSeleccionado() {
     const primerNombre = (c.nombre || "Vecino/a").trim().split(" ")[0];
 
     let diasCompostando = 0;
-    if (c.fechaInicioServicio && c.fechaInicioServicio !== "Sin registrar") {
-      let fechaIni = null;
-      const strFecha = c.fechaInicioServicio.trim();
-      if (strFecha.includes('/')) {
-        const partes = strFecha.split('/');
-        if (partes.length === 3) fechaIni = new Date(parseInt(partes[2], 10), parseInt(partes[0], 10) - 1, parseInt(partes[1], 10));
-      } else if (strFecha.includes('-')) {
-        const partes = strFecha.split('-');
-        if (partes.length === 3) fechaIni = new Date(parseInt(partes[0], 10), parseInt(partes[1], 10) - 1, parseInt(partes[2], 10));
-      }
-      if (fechaIni && !isNaN(fechaIni.getTime())) diasCompostando = Math.max(0, Math.floor((new Date() - fechaIni) / (1000 * 60 * 60 * 24)));
+    const fechaIni = parsearFechaFlexible(c.fechaInicioServicio);
+    if (fechaIni) {
+      diasCompostando = Math.max(0, Math.floor((new Date() - fechaIni) / (1000 * 60 * 60 * 24)));
     }
 
     let kilosMostrar = 0;
@@ -2335,7 +2369,6 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 🟢 ESCUCHADORES DE CONTROL MENSUAL Y CARGA
   document.getElementById('btnSumarKilosYBaldes')?.addEventListener('click', ejecutarRegistroRetiroManual);
   document.getElementById('btnRefrescarControlMensual')?.addEventListener('click', cargarResumenMensualEze);
   document.getElementById('btnDescargarControlMensualCSV')?.addEventListener('click', descargarControlMensualCSV);
