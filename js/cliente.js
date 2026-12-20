@@ -30,6 +30,8 @@ let clienteActual = null;
 let turnoSeleccionado = null;
 let horaLimiteGlobal = "19:00";
 
+const ONESIGNAL_APP_ID = "ddfc61c1-e97c-47bd-bf81-3d5cdb244674";
+
 function formatearFechaDDMMAAAA(fechaStr) {
   if (!fechaStr || fechaStr === "Sin registrar") return "Sin registrar";
   const str = String(fechaStr).trim();
@@ -44,8 +46,8 @@ function formatearFechaDDMMAAAA(fechaStr) {
   if (str.includes('/')) {
     const p = str.split('/');
     if (p.length === 3) {
-      if (p[0].length === 4) return `${p[2].padStart(2, '0')}/${p[1].padStart(2, '0')}/${p[0]}`; // YYYY/MM/DD
-      if (p[2].length === 4) return `${p[1].padStart(2, '0')}/${p[0].padStart(2, '0')}/${p[2]}`; // MM/DD/YYYY -> DD/MM/AAAA
+      if (p[0].length === 4) return `${p[2].padStart(2, '0')}/${p[1].padStart(2, '0')}/${p[0]}`;
+      if (p[2].length === 4) return `${p[1].padStart(2, '0')}/${p[0].padStart(2, '0')}/${p[2]}`;
     }
   }
 
@@ -62,7 +64,7 @@ function normalizarFecha(f) {
   return f;
 }
 
-// 🟢 Helper para calcular días sin que dé NaN
+// Helper para calcular días sin que dé NaN
 function calcularDiasCompostando(fechaStr) {
   if (!fechaStr || fechaStr === "Sin registrar") return 0;
 
@@ -70,7 +72,6 @@ function calcularDiasCompostando(fechaStr) {
   const texto = String(fechaStr).trim();
 
   if (texto.includes('/')) {
-    // Formato M/D/YYYY o MM/DD/YYYY que viene de la base
     const partes = texto.split('/');
     if (partes.length === 3) {
       const mes = parseInt(partes[0], 10) - 1;
@@ -79,7 +80,6 @@ function calcularDiasCompostando(fechaStr) {
       fechaInicio = new Date(anio, mes, dia);
     }
   } else if (texto.includes('-')) {
-    // Formato YYYY-MM-DD
     const partes = texto.split('-');
     if (partes.length === 3) {
       const anio = parseInt(partes[0], 10);
@@ -98,7 +98,7 @@ function calcularDiasCompostando(fechaStr) {
   return 0;
 }
 
-// 🟢 Helper para normalizar nombres de zonas
+// Helper para normalizar nombres de zonas
 function claveZona(nombreZona) {
   return String(nombreZona || 'General').trim().toLowerCase();
 }
@@ -208,6 +208,7 @@ async function inicializarPortal() {
     if (docSnap.exists()) {
       clienteActual = { id: docSnap.id, ...docSnap.data() };
       renderizarDatosCliente(clienteActual);
+      inicializarOneSignalCliente(clienteActual.id);
       cargarInfoEconomicaCliente(clienteActual);
 
       await actualizarBannerHoraCliente();
@@ -279,10 +280,8 @@ async function cargarInfoEconomicaCliente(cliente) {
   const cajaPago = document.getElementById('cajaEstadoCuenta');
   if (!cajaPago) return;
 
-  // 1. Tomar el saldo en memoria
   const saldoGuardado = Number(cliente.saldoPendiente || 0);
 
-  // 2. Cargar precio de zona
   let precioActual = 0;
   try {
     const zonasSnap = await getDocs(collection(db, 'zonas'));
@@ -300,7 +299,6 @@ async function cargarInfoEconomicaCliente(cliente) {
     precioEl.textContent = precioActual > 0 ? formatearMoneda(precioActual) : 'Sin configurar';
   }
 
-  // 3. Buscar recolecciones pendientes si existen
   let pendientes = [];
   try {
     const qRecolecciones = query(
@@ -317,7 +315,6 @@ async function cargarInfoEconomicaCliente(cliente) {
     console.warn("Lectura de recolecciones omitida:", errRecolecciones);
   }
 
-  // 4. Mostrar estado de cuenta sin riesgo de error de sintaxis
   if (saldoGuardado > 0 || pendientes.length > 0) {
     let detalle = '';
     if (pendientes.length > 0) {
@@ -334,8 +331,7 @@ async function cargarInfoEconomicaCliente(cliente) {
       `;
     }
 
-    // Datos bancarios de Ezequiel
-    const ALIAS_BANCO = "zonadecompost"; // Reemplazá por el alias real
+    const ALIAS_BANCO = "zonadecompost";
     const TITULAR_BANCO = "Ezequiel";
 
     cajaPago.innerHTML = `
@@ -530,7 +526,6 @@ async function cargarTurnosDisponiblesCliente(zonaUsuario) {
       tarjetaDia.innerHTML = htmlFranjas;
       contenedor.appendChild(tarjetaDia);
     });
-
   } catch (error) {
     console.error("Error al cargar turnos disponibles:", error);
     contenedor.innerHTML = '<p class="mensaje-error-cliente texto-carga">Error al cargar los turnos disponibles.</p>';
@@ -667,7 +662,113 @@ async function cargarMisSolicitudesFallback(clienteId) {
 }
 
 // ==========================================================
-// 9. CERRAR SESIÓN
+// 9. NOTIFICACIONES PUSH (ONESIGNAL)
+// ==========================================================
+function esIPhoneOS() {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+}
+
+function estaInstaladaComoPWA() {
+  return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+}
+
+function actualizarUIEstadoNotif(OneSignal) {
+  const titulo = document.getElementById("tituloEstadoNotif");
+  const desc = document.getElementById("descEstadoNotif");
+  const btn = document.getElementById("btnToggleNotificaciones");
+  if (!titulo || !desc || !btn) return;
+
+  if (esIPhoneOS() && !estaInstaladaComoPWA()) {
+    titulo.textContent = "📲 Avisos en iPhone";
+    desc.textContent = "Primero instalá la app en tu pantalla de inicio desde Safari.";
+    btn.textContent = "Cómo instalar";
+    btn.style.background = "#0284c7";
+    btn.style.color = "#fff";
+    return;
+  }
+
+  if (typeof Notification !== "undefined" && Notification.permission === "denied") {
+    titulo.textContent = "⚠️ Avisos bloqueados";
+    desc.textContent = "El navegador bloqueó las notificaciones para este sitio.";
+    btn.textContent = "Cómo activar";
+    btn.style.background = "#d97706";
+    btn.style.color = "#fff";
+    return;
+  }
+
+  const activo = Boolean(OneSignal?.User?.PushSubscription?.optedIn);
+  if (activo) {
+    titulo.textContent = "🔔 Avisos activados";
+    desc.textContent = "Te avisaremos cuando estemos por pasar por tu zona.";
+    btn.textContent = "Pausar";
+    btn.style.background = "#16a34a";
+    btn.style.color = "#fff";
+  } else {
+    titulo.textContent = "🔕 Avisos desactivados";
+    desc.textContent = "Activá los avisos para enterarte antes de que pasemos.";
+    btn.textContent = "Activar";
+    btn.style.background = "#374151";
+    btn.style.color = "#fff";
+  }
+}
+
+function inicializarOneSignalCliente(clienteId) {
+  if (!clienteId || !ONESIGNAL_APP_ID) return;
+
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  window.OneSignalDeferred.push(async function (OneSignal) {
+    await OneSignal.init({
+      appId: ONESIGNAL_APP_ID,
+      allowLocalhostAsSecureOrigin: true
+    });
+
+    await OneSignal.login(String(clienteId));
+
+    actualizarUIEstadoNotif(OneSignal);
+    OneSignal.User.PushSubscription.addEventListener("change", () => {
+      actualizarUIEstadoNotif(OneSignal);
+    });
+
+    const btn = document.getElementById("btnToggleNotificaciones");
+    if (!btn) return;
+
+    btn.onclick = async () => {
+      if (esIPhoneOS() && !estaInstaladaComoPWA()) {
+        Swal.fire({
+          title: "Activar avisos en iPhone",
+          html: "1. Abrí esta web en <b>Safari</b>.<br>2. Tocá el ícono <b>Compartir</b>.<br>3. Elegí <b>Agregar a pantalla de inicio</b>.<br>4. Abrí la app desde ese ícono y tocá <b>Activar</b>.",
+          icon: "info",
+          confirmButtonColor: "#16a34a"
+        });
+        return;
+      }
+
+      if (typeof Notification !== "undefined" && Notification.permission === "denied") {
+        Swal.fire({
+          title: "Notificaciones bloqueadas",
+          html: "Tocá el ícono de <b>candado / ajustes</b> en la barra de direcciones del navegador, entrá a <b>Permisos</b> o <b>Notificaciones</b> y cambialo a <b>Permitir</b>.",
+          icon: "warning",
+          confirmButtonColor: "#16a34a"
+        });
+        return;
+      }
+
+      const estaActivo = Boolean(OneSignal.User.PushSubscription.optedIn);
+      if (estaActivo) {
+        await OneSignal.User.PushSubscription.optOut();
+      } else {
+        await OneSignal.Notifications.requestPermission();
+        if (Notification.permission === "granted") {
+          await OneSignal.User.PushSubscription.optIn();
+        }
+      }
+      actualizarUIEstadoNotif(OneSignal);
+    };
+  });
+}
+
+// ==========================================================
+// 10. CERRAR SESIÓN
 // ==========================================================
 window.cerrarSesion = function () {
   localStorage.removeItem("usuarioCelu");

@@ -783,3 +783,8 @@
   padding: 6px 12px;
   font-size: 12px;
 }
+
+.ruta-zona-cell .btn-app {
+  width: auto !important;
+  flex-shrink: 0;
+}

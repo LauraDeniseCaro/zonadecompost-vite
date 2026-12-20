@@ -42,6 +42,9 @@
   <link rel="stylesheet" href="/css/global.css" />
   <link rel="stylesheet" href="/css/cliente.css" />
   <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
+
+  <!-- OneSignal Web Push SDK v16 -->
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 </head>
 
 <body class="pagina-cliente">
@@ -156,6 +159,20 @@
           <img src="/img/logo.webp" alt="Logo" class="story-marca-logo" />
         </div>
       </div>
+    </div>
+
+    <!-- BOTÓN FIJO DE NOTIFICACIONES PUSH (ONESIGNAL) -->
+    <div id="tarjetaNotificaciones" class="seccion tarjeta-notificaciones"
+      style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; border-radius:12px; background:#f0fdf4; border:1px solid #bbf7d0;">
+      <div>
+        <strong id="tituloEstadoNotif">🔔 Avisos de retiro</strong>
+        <p id="descEstadoNotif" style="margin:4px 0 0; font-size:0.88rem; color:#4b5563;">
+          Recibí un aviso en tu celu cuando pasemos por tu zona.
+        </p>
+      </div>
+      <button type="button" id="btnToggleNotificaciones" class="btn-app" style="white-space:nowrap;">
+        Activar
+      </button>
     </div>
 
     <!-- SOLICITUD DE RETIRO DE BALDE -->

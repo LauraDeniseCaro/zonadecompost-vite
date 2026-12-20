@@ -93,15 +93,12 @@ function parsearFechaFlexible(fechaValor) {
 
     let dia, mes;
     if (p1 > 12 && p2 <= 12) {
-      // D/M/YYYY
       dia = p1;
       mes = p2 - 1;
     } else if (p2 > 12 && p1 <= 12) {
-      // M/D/YYYY (EE.UU., ej: 8/27/2025)
       mes = p1 - 1;
       dia = p2;
     } else {
-      // Si ambos son <= 12, asumimos formato EE.UU. M/D/YYYY (como en datos importados)
       mes = p1 - 1;
       dia = p2;
     }
@@ -288,7 +285,6 @@ async function renderizarListaZonas() {
 
       contenedorLista.appendChild(itemZona);
     });
-
   } catch (e) {
     console.error("Error al renderizar zonas: ", e);
     contenedorLista.innerHTML = '<p class="texto-suave">Error al cargar zonas.</p>';
@@ -426,20 +422,12 @@ if (btnGuardarZona) {
     const precioBalde = Number(inputPrecio?.value);
 
     if (!nombreZona) {
-      Swal.fire({
-        text: "Por favor ingresá un nombre para la zona.",
-        icon: "warning",
-        confirmButtonColor: "#eab308"
-      });
+      Swal.fire({ text: "Por favor ingresá un nombre para la zona.", icon: "warning", confirmButtonColor: "#eab308" });
       return;
     }
 
     if (!Number.isFinite(precioBalde) || precioBalde <= 0) {
-      Swal.fire({
-        text: "Ingresá un precio por balde mayor a 0.",
-        icon: "warning",
-        confirmButtonColor: "#eab308"
-      });
+      Swal.fire({ text: "Ingresá un precio por balde mayor a 0.", icon: "warning", confirmButtonColor: "#eab308" });
       return;
     }
 
@@ -450,11 +438,7 @@ if (btnGuardarZona) {
         creadoEn: serverTimestamp()
       });
 
-      Swal.fire({
-        text: `¡Zona "${nombreZona}" creada con éxito!`,
-        icon: "success",
-        confirmButtonColor: "#16a34a"
-      });
+      Swal.fire({ text: `¡Zona "${nombreZona}" creada con éxito!`, icon: "success", confirmButtonColor: "#16a34a" });
 
       inputZona.value = "";
       if (inputPrecio) inputPrecio.value = "";
@@ -463,7 +447,6 @@ if (btnGuardarZona) {
       renderizarListaCompletaClientes();
       cargarEstadoCuentas();
       cargarPedidosAdmin();
-
     } catch (error) {
       console.error("Error al crear la zona:", error);
       Swal.fire('Error', 'Hubo un problema al crear la zona.', 'error');
@@ -536,7 +519,6 @@ if (btnCrearCliente) {
       await cargarClientesIniciales();
       renderizarListaCompletaClientes();
       cargarEstadoCuentas();
-
     } catch (error) {
       console.error("Error al crear cliente:", error);
       alert("Hubo un problema al crear el cliente.");
@@ -618,7 +600,6 @@ if (btnPublicarTurno) {
 
       document.getElementById('adminFecha').value = "";
       cargarTurnosAdmin();
-
     } catch (error) {
       console.error("Error al publicar turno:", error);
       alert("Hubo un error al intentar publicar los turnos.");
@@ -729,7 +710,6 @@ async function cargarTurnosAdmin() {
         </div>
       `;
     });
-
   } catch (error) {
     console.error("Error al obtener turnos para admin:", error);
     contenedor.innerHTML = '<p class="admin-mensaje-error">Error al obtener la lista de turnos.</p>';
@@ -1315,7 +1295,6 @@ async function ejecutarRegistroRetiroManual() {
     await cargarClientesIniciales();
     renderizarListaCompletaClientes();
     cargarEstadoCuentas();
-
   } catch (error) {
     console.error("Error al registrar carga manual:", error);
     Swal.fire('Error', 'No se pudo guardar la recolección.', 'error');
@@ -1373,7 +1352,6 @@ async function cargarHistorialCargasCliente(clienteId) {
     });
     html += '</div>';
     contenedor.innerHTML = html;
-
   } catch (error) {
     console.error("Error al cargar historial del cliente:", error);
     contenedor.innerHTML = '<p class="texto-suave">Error al cargar historial.</p>';
@@ -1424,7 +1402,6 @@ window.editarCargaManual = async function (idRecoleccion, clienteId, baldesActua
     cargarResumenMensualEze();
     await refrescarClienteActual();
     renderizarListaCompletaClientes();
-
   } catch (error) {
     console.error("Error al editar registro:", error);
     Swal.fire('Error', 'No se pudo editar el registro.', 'error');
@@ -1457,7 +1434,6 @@ window.eliminarCargaManual = async function (idRecoleccion, clienteId, baldes, k
     cargarResumenMensualEze();
     await refrescarClienteActual();
     renderizarListaCompletaClientes();
-
   } catch (error) {
     console.error("Error al eliminar recolección:", error);
     Swal.fire('Error', 'No se pudo eliminar el registro.', 'error');
@@ -1542,7 +1518,6 @@ async function cargarResumenMensualEze() {
     document.getElementById('controlTotalKilosMes').innerText = `${totKilos.toFixed(1)} kg`;
     document.getElementById('controlTotalRegistrosMes').innerText = cantRegistros;
     document.getElementById('controlTotalMontoMes').innerText = `$${totMonto}`;
-
   } catch (error) {
     console.error("Error al cargar resumen mensual:", error);
     tbody.innerHTML = '<tr><td colspan="6" class="texto-suave">Error al cargar datos.</td></tr>';
@@ -1682,7 +1657,28 @@ async function cargarPedidosAdmin() {
       zonasOrdenadas.forEach(zona => {
         const listaPedidosZona = grupoDia.zonas[zona];
         listaPedidosZona.sort((a, b) => a.horaInicio.localeCompare(b.horaInicio));
-        tbody.innerHTML += `<tr class="ruta-zona-row"><td colspan="2" class="ruta-zona-cell"><i class="ri-map-pin-2-fill ruta-icono-zona"></i> ZONA: ${zona.toUpperCase()} (${listaPedidosZona.length})</td></tr>`;
+
+        const idsClientesZona = [...new Set(
+          listaPedidosZona
+            .map(p => String(p.clienteId || p.clienteCelu || p.celular || "").trim())
+            .filter(Boolean)
+        )];
+        const idsEscapados = JSON.stringify(idsClientesZona).replace(/"/g, '&quot;');
+        const zonaEscapada = zona.replace(/'/g, "\\'");
+
+        tbody.innerHTML += `
+          <tr class="ruta-zona-row">
+            <td colspan="2" class="ruta-zona-cell">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <span><i class="ri-map-pin-2-fill ruta-icono-zona"></i> ZONA: ${zona.toUpperCase()} (${listaPedidosZona.length})</span>
+                <button type="button" class="btn-app" style="padding:4px 10px; font-size:0.82rem; background:#16a34a; color:#fff; border:none; border-radius:6px; cursor:pointer;"
+                  onclick="enviarAvisoZona('${zonaEscapada}', '${grupoDia.fechaTexto}', '${idsEscapados}')">
+                  🔔 Avisar retiro
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
 
         listaPedidosZona.forEach(p => {
           const turnoVal = p.turnoElegido || p.turno || p.fechaHora || 'Sin turno';
@@ -1719,7 +1715,6 @@ async function cargarPedidosAdmin() {
         });
       });
     });
-
   } catch (error) {
     console.error("Error al cargar pedidos:", error);
     tbody.innerHTML = `<tr><td colspan="4" class="admin-estado-error-tabla">Error al cargar los pedidos.</td></tr>`;
@@ -1727,6 +1722,59 @@ async function cargarPedidosAdmin() {
 }
 
 window.cargarHojaRutaAdmin = cargarPedidosAdmin;
+
+window.enviarAvisoZona = async function (zona, fechaTexto, idsJSON) {
+  const clienteIds = JSON.parse(idsJSON || "[]");
+  if (clienteIds.length === 0) {
+    Swal.fire("Atención", "No hay clientes válidos en esta zona.", "warning");
+    return;
+  }
+
+  const mensajePredeterminado =
+    "🌱 Hola! Hoy vamos a pasar a cambiar el balde de orgánicos 🪣🌿 Podés revisar el horario que elegiste con tu usuario en la app.";
+
+  const { value: mensaje, isConfirmed } = await Swal.fire({
+    title: `Avisar a ${zona}`,
+    html: `<p style="font-size:0.9rem; color:#4b5563;">Se enviará a los vecinos suscriptos de <b>${clienteIds.length}</b> retiro(s) del <b>${fechaTexto}</b>. Podés editar el texto antes de enviar:</p>`,
+    input: "textarea",
+    inputLabel: "Mensaje de la notificación",
+    inputValue: mensajePredeterminado,
+    inputAttributes: {
+      rows: 4
+    },
+    showCancelButton: true,
+    confirmButtonText: "Enviar aviso",
+    cancelButtonText: "Cancelar",
+    confirmButtonColor: "#16a34a"
+  });
+
+  if (!isConfirmed || !mensaje?.trim()) return;
+
+  try {
+    const resp = await fetch("/api/notificar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        clienteIds,
+        titulo: "Zona de Compost",
+        mensaje: mensaje.trim()
+      })
+    });
+
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data?.error || "Error al enviar");
+
+    Swal.fire({
+      icon: "success",
+      title: "¡Aviso enviado!",
+      text: "Las notificaciones fueron enviadas a quienes las tienen activadas.",
+      confirmButtonColor: "#16a34a"
+    });
+  } catch (error) {
+    console.error(error);
+    Swal.fire("Error", "No se pudo enviar la notificación: " + error.message, "error");
+  }
+};
 
 window.marcarPedidoCompletado = async function (pedidoId) {
   try {
